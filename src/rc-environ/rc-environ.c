@@ -134,7 +134,9 @@ print_environment(RC_STRINGLIST *services, bool escape, bool export, char sep)
 			if (export)
 				fputs("export ", stdout);
 			printf("%s=", reexport->value);
-			if (escape && !print_only(value))
+			if (!escape)
+				fputs(value, stdout);
+			else if (!print_only(value))
 				escape_variable(value);
 			else
 				printf("'%s'", value);
