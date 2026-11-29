@@ -54,7 +54,7 @@ set_environment(const char *service, char *vars[])
 			if (var[name_len] == '=')
 				rc_service_putenv(service, var);
 			else if ((value = getenv(var)))
-				rc_service_setenv(service, var, getenv(var));
+				rc_service_setenv(service, var, value);
 			else
 				ewarn("'%s' is not in the environment, skipping", var);
 			goto next;
