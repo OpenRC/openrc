@@ -47,12 +47,16 @@ set_environment(const char *service, char *vars[])
 		size_t name_len = strcspn(var, "=");
 
 		TAILQ_FOREACH(reexport, reexports, entries) {
+			const char *value;
+
 			if (strncmp(reexport->value, var, name_len) != 0)
 				continue;
 			if (var[name_len] == '=')
 				rc_service_putenv(service, var);
-			else
+			else if ((value = getenv(var)))
 				rc_service_setenv(service, var, getenv(var));
+			else
+				ewarn("'%s' is not in the environment, skipping", var);
 			goto next;
 		}
 
