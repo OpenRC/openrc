@@ -292,6 +292,12 @@ if yesno "${rc_verbose:-$RC_VERBOSE}"; then
 	export EINFO_VERBOSE
 fi
 
+# True when $1 is a shell function or builtin. command -v alone is also true
+# for an external command; the substitution forks only when the name exists.
+_is_function() {
+	command -v "$1" >/dev/null 2>&1 && [ "$(command -v "$1")" = "$1" ]
+}
+
 _setup_cgroup() {
 	grep -qs /sys/fs/cgroup /proc/1/mountinfo || return
 	[ -w /sys/fs/cgroup ] || {
@@ -300,9 +306,9 @@ _setup_cgroup() {
 	}
 
 	# Apply cgroups settings if defined
-	[ "$(command -v cgroup_add_service)" = "cgroup_add_service" ] && cgroup_add_service
-	[ "$(command -v cgroup_set_limits)" = "cgroup_set_limits" ] && cgroup_set_limits
-	[ "$(command -v cgroup2_set_limits)" = "cgroup2_set_limits" ] && cgroup2_set_limits
+	_is_function cgroup_add_service && cgroup_add_service
+	_is_function cgroup_set_limits && cgroup_set_limits
+	_is_function cgroup2_set_limits && cgroup2_set_limits
 }
 
 case $1 in
@@ -314,7 +320,7 @@ case $1 in
 		;;
 esac
 
-eval "printf '%s\n' $required_dirs" | while read _d; do
+[ -z "$required_dirs" ] || eval "printf '%s\n' $required_dirs" | while read _d; do
 	if [ -n "$_d" ] && [ ! -d "$_d" ]; then
 		eerror "$RC_SVCNAME: \`$_d' is not a directory"
 		exit 1
@@ -323,7 +329,7 @@ done
 [ $? -ne 0 ] && exit 1
 unset _d
 
-eval "printf '%s\n' $required_files" | while read _f; do
+[ -z "$required_files" ] || eval "printf '%s\n' $required_files" | while read _f; do
 	if [ -n "$_f" ] && [ ! -r "$_f" ]; then
 		eerror "$RC_SVCNAME: \`$_f' is not readable"
 		exit 1
@@ -355,7 +361,7 @@ fi
 for _cmd in describe start stop status ${extra_commands:-$opts} $extra_started_commands $extra_stopped_commands; do
 	[ "$_cmd" = "$1" ] || continue
 	_func="$_cmd"
-	if [ "$(command -v "$1")" != "$1" ]; then
+	if ! _is_function "$1"; then
 		case $_cmd in
 			start|stop)
 				exit 0;;
@@ -405,12 +411,12 @@ case $_func in
 	start|stop|status) verify_boot;;
 esac
 
-[ "$(command -v "${_func}_pre")" = "${_func}_pre" ] && { "${_func}_pre" || exit $?; }
+_is_function "${_func}_pre" && { "${_func}_pre" || exit $?; }
 "$_func" || exit $?
-[ "$(command -v "${_func}_post")" = "${_func}_post" ] && { "${_func}_post" || exit $?; }
+_is_function "${_func}_post" && { "${_func}_post" || exit $?; }
 
 [ "$_func" = start ] && [ -n "$RC_REEXPORT" ] && service_export $RC_REEXPORT
-[ "$(command -v cgroup_cleanup)" = cgroup_cleanup ] && [ "$_func" = stop ] && yesno "${rc_cgroup_cleanup}" && cgroup_cleanup
-[ "$(command -v cgroup2_remove)" = cgroup2_remove ] && { [ "$_func" = stop ] || [ -z "${command}" ]; } && cgroup2_remove
+_is_function cgroup_cleanup && [ "$_func" = stop ] && yesno "${rc_cgroup_cleanup}" && cgroup_cleanup
+_is_function cgroup2_remove && { [ "$_func" = stop ] || [ -z "${command}" ]; } && cgroup2_remove
 
 exit 0
