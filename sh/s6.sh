@@ -22,8 +22,6 @@
 # timeout_down: wait for the service to stop
 # timeout_kill: if not stopped after that amount, send a SIGKILL
 
-extra_commands="restart reload ${extra_commands}"
-
 # Call this on every entry point, for readability
 _s6_set_variables() {
 	name="${name:-${RC_SVCNAME}}"

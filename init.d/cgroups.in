@@ -11,6 +11,11 @@
 
 description="Mount the control groups."
 
+# openrc-run.sh loads rc-cgroup.sh only once a cgroup filesystem is
+# mounted, and this service is what mounts it.
+command -v cgroup2_find_path > /dev/null ||
+	sourcex "${RC_LIBEXECDIR}/sh/rc-cgroup.sh"
+
 : "${cgroup_opts:="nodev,noexec,nosuid"}"
 
 depend()
