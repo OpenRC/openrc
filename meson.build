@@ -1,5 +1,5 @@
 project('OpenRC', 'c',
-  version : '0.64.3',
+  version : '0.64.4',
   license: 'BSD-2',
   default_options : [
     'bindir=/bin',
