@@ -148,7 +148,7 @@ static void send_cmd(const char *cmd)
 		log_wtmp("shutdown", "~~", 0, RUN_LVL, "~~");
 	fifo = do_fopenat(AT_FDCWD, RC_INIT_FIFO, O_WRONLY);
 	if (!fifo) {
-		perror("fopen");
+		fprintf(stderr, "fopen: '%s': %s", RC_INIT_FIFO, strerror(errno));
 		return;
 	}
 
