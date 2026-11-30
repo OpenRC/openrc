@@ -364,11 +364,11 @@ int main(int argc, char **argv)
 	/* set default path */
 	setenv("PATH", path_default, 1);
 
-	if ((fifo = open_rwfifo(RC_INIT_FIFO, true)) == -1)
-		perror("open_rwfifo");
-
 	if (!reexec)
 		init(cmdline_runlevel);
+
+	if ((fifo = open_rwfifo(RC_INIT_FIFO, true)) == -1)
+		perror("open_rwfifo");
 
 	for (;;) {
 		enum { FD_FIFO, FD_SIG, FD_COUNT };
