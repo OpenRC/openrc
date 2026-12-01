@@ -17,6 +17,7 @@
 #endif
 
 #define USER_SH RC_LIBEXECDIR "/sh/openrc-user.sh "
+#define NOTIFY_FD 3
 
 #include "helpers.h"
 #include "rc.h"
@@ -61,7 +62,6 @@ static bool spawn_openrc(uid_t uid, gid_t gid, const char *shell, bool start) {
 	args.cmd = shell;
 	args.uid = uid;
 	args.gid = gid;
-	args.redirect_stdout = 3;
 	res = do_exec(&args);
 	free(argv0);
 	if (res.pid < 0) {
@@ -137,10 +137,23 @@ int main(int argc, char **argv) {
 	}
 #endif
 
+	/* Keep the notify pipe away from the login shell and anything it
+	 * spawns, so that it is closed as soon as openrc-user exits. */
+	if (fcntl(NOTIFY_FD, F_SETFD, FD_CLOEXEC) == -1) {
+		elog(LOG_ERR, "failed to set close-on-exec on notify fd: %s", strerror(errno));
+		ret = -1;
+		goto out;
+	}
+
+	/* openrc-user.sh exits once the boot runlevel is up, and starts the
+	 * default runlevel in the background. */
 	if (!spawn_openrc(uid, gid, shell, true)) {
 		ret = -1;
 		goto out;
 	}
+	if (write(NOTIFY_FD, "\n", 1) != 1)
+		elog(LOG_ERR, "failed to notify readiness: %s", strerror(errno));
+	close(NOTIFY_FD);
 
 	sigfillset(&sigmask);
 	sigprocmask(SIG_SETMASK, &sigmask, NULL);
