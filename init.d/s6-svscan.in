@@ -9,9 +9,7 @@
 # This file may not be copied, modified, propagated, or distributed
 # except according to the terms contained in the LICENSE file.
 
-# We currently start the s6 supervision tree as an
-# openrc service. It's using ssd for now; we may
-# switch to supervise-daemon later.
+# We currently start the s6 supervision tree as an openrc service.
 
 supervisor=supervise-daemon
 command=fdmove
@@ -24,6 +22,10 @@ error_logger="s6-log -b -- t s1048576 n10 $RC_SVCDIR/s6-logs"
 
 depend() {
 	need localmount
+}
+
+start_pre() {
+	checkpath -q -m 0755 -d "$RC_SVCDIR/s6-scan"
 }
 
 _stop_and_crop() {
