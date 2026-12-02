@@ -12,11 +12,11 @@ sh = [
   'runit.sh',
   's6.sh',
   'start-stop-daemon.sh',
-  'supervise-daemon.sh',
   ]
 
 sh_config = [
   'functions.sh.in',
+  'supervise-daemon.sh.in',
   ]
 
 scripts_config = [
@@ -29,6 +29,7 @@ scripts_config = [
 if os == 'linux'
   sh += [
     'rc-cgroup.sh',
+    'do_mounts.sh',
     ]
   scripts_config += [
     'cgroup-release-agent.sh.in',
