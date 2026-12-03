@@ -140,8 +140,8 @@ command_background, because command_background requests that
 go into the background before executing the daemon.
 .It Ar command_args_foreground
 List of arguments to pass to the daemon when starting via
-.Nm supervise-daemon .
-to force the daemon to stay in the foreground
+.Xr supervise-daemon 8
+to force the daemon to stay in the foreground.
 .It Ar command_background
 Set this to "true", "yes" or "1" (case-insensitive) if you want
 .Xr start-stop-daemon 8
@@ -279,7 +279,8 @@ capabilities:start:start:
 chroot:start:start,stop:start
 command:stop:stop:start
 command_args:::start
-command_args_foreground:::start
+command_args_background:start::
+command_args_foreground::start:start
 command_user:start:start:start
 directory:start:start:start
 error_log:start:start:start
