@@ -94,19 +94,16 @@ void clear_dirfds(void) {
 
 #define LS_INITD	0x01
 #define LS_DIR		0x02
-static RC_STRINGLIST *
-ls_dir(int targetfd, const char *dir, int options)
+static void
+ls_dir_append(RC_STRINGLIST *list, int targetfd, const char *dir, int options)
 {
 	DIR *dp;
 	struct dirent *d;
-	RC_STRINGLIST *list = NULL;
 	struct stat buf;
 	size_t l;
 
-	list = rc_stringlist_new();
-
 	if (!(dp = do_opendirat(targetfd, dir)))
-		return list;
+		return;
 
 	while (((d = readdir(dp)) != NULL)) {
 		if (d->d_name[0] == '.')
@@ -132,6 +129,15 @@ ls_dir(int targetfd, const char *dir, int options)
 		rc_stringlist_add(list, d->d_name);
 	}
 	closedir(dp);
+}
+
+static RC_STRINGLIST *
+ls_dir(int targetfd, const char *dir, int options)
+{
+	RC_STRINGLIST *list = NULL;
+
+	list = rc_stringlist_new();
+	ls_dir_append(list, targetfd, dir, options);
 	return list;
 }
 
@@ -404,6 +410,9 @@ get_runlevel_chain(const char *runlevel, RC_STRINGLIST *level_list, RC_STRINGLIS
 	RC_STRINGLIST *dirs;
 	RC_STRING *d, *parent;
 	const char *nextlevel;
+	const int *dfds;
+	size_t path_count;
+	char *path;
 
 	/*
 	 * If we haven't been passed a runlevel or a level list, or
@@ -425,7 +434,12 @@ get_runlevel_chain(const char *runlevel, RC_STRINGLIST *level_list, RC_STRINGLIS
 	 * We can now do exactly the above procedure for our chained
 	 * runlevels.
 	 */
-	dirs = ls_dir(rc_dirfd(RC_DIR_RUNLEVEL), runlevel, LS_DIR);
+	path_count = rc_scriptdirfds(&dfds);
+	dirs = rc_stringlist_new();
+	xasprintf(&path, "runlevels/%s", runlevel);
+	for (size_t i = 0; i < path_count; i++)
+		ls_dir_append(dirs, dfds[i], path, LS_DIR);
+	free(path);
 	TAILQ_FOREACH(d, dirs, entries) {
 		nextlevel = d->value;
 
@@ -463,7 +477,13 @@ rc_runlevel_stopping(void)
 
 RC_STRINGLIST *rc_runlevel_list(void)
 {
-	return ls_dir(AT_FDCWD, rc_runleveldir(), LS_DIR);
+	RC_STRINGLIST *runlevels = rc_stringlist_new();
+	const int *dfds;
+	size_t dirs = rc_scriptdirfds(&dfds);
+
+	for (size_t i = 0; i < dirs; i++)
+		ls_dir_append(runlevels, dfds[i], "runlevels", LS_DIR);
+	return runlevels;
 }
 
 char *
@@ -991,11 +1011,15 @@ rc_service_description(const char *service, const char *option)
 bool
 rc_service_in_runlevel(const char *service, const char *runlevel)
 {
+	const int *dfds;
+	size_t dirs = rc_scriptdirfds(&dfds);
 	char *file;
 	bool r;
 
-	xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
-	r = access(file, F_OK) == 0;
+	xasprintf(&file, "runlevels/%s/%s", runlevel, basename_c(service));
+	for (size_t i = 0; i < dirs; i++)
+		if ((r = (faccessat(dfds[i], file, F_OK, 0) == 0)))
+			break;
 	free(file);
 	return r;
 }
@@ -1217,11 +1241,13 @@ rc_service_schedule_clear(const char *service)
 RC_STRINGLIST *
 rc_services_in_runlevel(const char *runlevel)
 {
-	RC_STRINGLIST *list = NULL;
+	RC_STRINGLIST *list = rc_stringlist_new();
+	const int *dfds;
+	size_t dirs;
+	char *path;
 
 	if (!runlevel) {
 		const int *scriptdirfds;
-		list = rc_stringlist_new();
 		for (size_t i = 0, count = rc_scriptdirfds(&scriptdirfds); i < count; i++) {
 			RC_STRINGLIST *svcs;
 
@@ -1234,9 +1260,14 @@ rc_services_in_runlevel(const char *runlevel)
 
 	/* These special levels never contain any services */
 	if (strcmp(runlevel, RC_LEVEL_SINGLE) == 0)
-		return rc_stringlist_new();
+		return list;
 
-	return ls_dir(rc_dirfd(RC_DIR_RUNLEVEL), runlevel, LS_INITD);
+	dirs = rc_scriptdirfds(&dfds);
+	xasprintf(&path, "runlevels/%s", runlevel);
+	for (size_t i = 0; i < dirs; i++)
+		ls_dir_append(list, dfds[i], path, LS_INITD);
+	free(path);
+	return list;
 }
 
 RC_STRINGLIST *
