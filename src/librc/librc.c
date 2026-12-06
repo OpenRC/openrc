@@ -553,14 +553,26 @@ rc_runlevel_exists(const char *runlevel)
 bool
 rc_runlevel_stack(const char *dst, const char *src)
 {
-	char *d, *s;
+	char *d, *s, *d_path;
 	int r;
 
-	if (!rc_runlevel_exists(dst) || !rc_runlevel_exists(src))
+	if (!rc_runlevel_exists(basename_c(dst)) || !rc_runlevel_exists(src))
 		return false;
+
+	if (strcmp(dst, basename_c(dst)) == 0) {
+		xasprintf(&d_path, "%s/%s", rc_runleveldir(), dst);
+	} else {
+		xasprintf(&d_path, "%s", dst);
+	}
+
+	if (mkdir(d_path, 0755) == -1 && errno != EEXIST)
+		return false;
+
 	xasprintf(&s, "../%s", src);
-	xasprintf(&d, "%s/%s/%s", rc_runleveldir(), dst, src);
+	xasprintf(&d, "%s/%s", d_path, src);
+
 	r = symlink(s, d);
+	free(d_path);
 	free(d);
 	free(s);
 	return (r == 0);
@@ -572,7 +584,12 @@ rc_runlevel_unstack(const char *dst, const char *src)
 	char *path;
 	int r;
 
-	xasprintf(&path, "%s/%s/%s", rc_runleveldir(), dst, src);
+	if (strcmp(dst, basename_c(dst)) == 0) {
+		xasprintf(&path, "%s/%s/%s", rc_runleveldir(), dst, src);
+	} else {
+		xasprintf(&path, "%s/%s", dst, src);
+	}
+
 	r = unlink(path);
 	free(path);
 	return (r == 0);
