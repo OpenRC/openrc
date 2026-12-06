@@ -106,10 +106,6 @@ delete(const char *runlevel, const char *service)
 static int
 addstack(const char *runlevel, const char *stack)
 {
-	if (!rc_runlevel_exists(runlevel)) {
-		eerror("%s: runlevel `%s' does not exist", applet, runlevel);
-		return -1;
-	}
 	if (!rc_runlevel_exists(stack)) {
 		eerror("%s: runlevel `%s' does not exist", applet, stack);
 		return -1;
