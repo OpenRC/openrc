@@ -126,7 +126,7 @@ ls_dir_append(RC_STRINGLIST *list, int targetfd, const char *dir, int options)
 			if (fstatat(dirfd(dp), d->d_name, &buf, 0) != 0 || !S_ISDIR(buf.st_mode))
 				continue;
 		}
-		rc_stringlist_add(list, d->d_name);
+		rc_stringlist_addu(list, d->d_name);
 	}
 	closedir(dp);
 }
