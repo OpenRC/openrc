@@ -1381,6 +1381,7 @@ rc_service_add(const char *runlevel, const char *service)
 	}
 
 	xasprintf(&file, "%s/%s", path, basename_c(service));
+	unlink(file); /* Make sure we don't have a dangling /dev/null symlink */
 	retval = (symlink(init, file) == 0);
 	free(file);
 
@@ -1393,18 +1394,30 @@ out:
 bool
 rc_service_delete(const char *runlevel, const char *service)
 {
-	char *file;
+	char *file, *path;
 	int r;
 
 	/* Check if runlevel is a path */
 	if (runlevel == basename_c(runlevel))
-		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
+		xasprintf(&path, "%s/%s", rc_runleveldir(), runlevel);
 	else
-		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+		xasprintf(&path, "%s", runlevel);
 
-	r = unlink(file);
+	if (mkdir(path, 0755) == -1 && errno != EEXIST) {
+		r = false;
+		goto out;
+	}
+
+	xasprintf(&file, "%s/%s", path, basename_c(service));
+
+	r = (unlink(file) == 0);
+	if (rc_service_in_runlevel(service, runlevel))
+		r += (symlink("/dev/null", file) == 0);
 	free(file);
-	return (r == 0);
+
+out:
+	free(path);
+	return r;
 }
 
 RC_STRINGLIST *
