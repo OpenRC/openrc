@@ -256,13 +256,13 @@ typedef enum
 } RC_SERVICE;
 
 /*! Add the service to the runlevel
- * @param runlevel to add to
+ * @param runlevel to add to (can be a name or path)
  * @param service to add
  * @return true if successful, otherwise false */
 bool rc_service_add(const char *, const char *);
 
 /*! Remove the service from the runlevel
- * @param runlevel to remove from
+ * @param runlevel to remove from (can be a name or path)
  * @param service to remove
  * @return true if successful, otherwise false */
 bool rc_service_delete(const char *, const char *);

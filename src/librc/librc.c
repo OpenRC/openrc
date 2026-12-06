@@ -531,14 +531,15 @@ rc_runlevel_exists(const char *runlevel)
 	const int *dfds;
 	bool r = false;
 	char *path;
+	const char *runlevel_name = basename_c(runlevel);
 	size_t dirs;
 	struct stat buf;
 
-	if (!runlevel || strcmp(runlevel, "") == 0 || strcmp(runlevel, ".") == 0 || strcmp(runlevel, "..") == 0)
+	if (!runlevel_name || strcmp(runlevel_name, "") == 0 || strcmp(runlevel_name, ".") == 0 || strcmp(runlevel_name, "..") == 0)
 		return r;
 
 	dirs = rc_scriptdirfds(&dfds);
-	xasprintf(&path, "runlevels/%s", runlevel);
+	xasprintf(&path, "runlevels/%s", runlevel_name);
 	for (size_t i = 0; i < dirs; i++)
 		if (fstatat(dfds[i], path, &buf, 0) == 0 && S_ISDIR(buf.st_mode)) {
 			r = true;
@@ -1331,18 +1332,27 @@ rc_service_add(const char *runlevel, const char *service)
 	bool retval;
 	char *init;
 	char *file;
+	const char *runlevel_name = basename_c(runlevel);
+	int dfd = AT_FDCWD;
 
 	if (!rc_runlevel_exists(runlevel)) {
 		errno = ENOENT;
 		return false;
 	}
 
-	if (rc_service_in_runlevel(service, runlevel)) {
+	if (rc_service_in_runlevel(basename_c(service), runlevel)) {
 		errno = EEXIST;
 		return false;
 	}
 
 	init = rc_service_resolve(service);
+
+	if (runlevel == runlevel_name) {
+		dfd = rc_dirfd(RC_DIR_RUNLEVEL);
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel_name, basename_c(service));
+	} else {
+		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+	}
 
 	/* We shouldn't add any temporary script to a runlevel */
 	if (strncmp(init, rc_svcdir(), strlen(rc_svcdir())) == 0) {
@@ -1351,11 +1361,16 @@ rc_service_add(const char *runlevel, const char *service)
 		goto out;
 	}
 
-	xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
+	if (mkdirat(dfd, runlevel, 0755) == -1 && errno != EEXIST) {
+		retval = false;
+		goto out;
+	}
+
+	unlink(file); /* Make sure we don't have a dangling /dev/null symlink */
 	retval = (symlink(init, file) == 0);
-	free(file);
 
 out:
+	free(file);
 	free(init);
 	return retval;
 }
@@ -1366,8 +1381,12 @@ rc_service_delete(const char *runlevel, const char *service)
 	char *file;
 	int r;
 
-	xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel,
-		basename_c(service));
+	/* Check if runlevel is a path */
+	if (runlevel == basename_c(runlevel))
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
+	else
+		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+
 	r = unlink(file);
 	free(file);
 	return (r == 0);
