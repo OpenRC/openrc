@@ -528,13 +528,25 @@ rc_runlevel_set(const char *runlevel)
 bool
 rc_runlevel_exists(const char *runlevel)
 {
+	const int *dfds;
+	bool r = false;
+	char *path;
+	size_t dirs;
 	struct stat buf;
 
 	if (!runlevel || strcmp(runlevel, "") == 0 || strcmp(runlevel, ".") == 0 || strcmp(runlevel, "..") == 0)
-		return false;
-	if (fstatat(rc_dirfd(RC_DIR_RUNLEVEL), runlevel, &buf, 0) == 0 && S_ISDIR(buf.st_mode))
-		return true;
-	return false;
+		return r;
+
+	dirs = rc_scriptdirfds(&dfds);
+	xasprintf(&path, "runlevels/%s", runlevel);
+	for (size_t i = 0; i < dirs; i++)
+		if (fstatat(dfds[i], path, &buf, 0) == 0 && S_ISDIR(buf.st_mode)) {
+			r = true;
+			break;
+		}
+
+	free(path);
+	return r;
 }
 
 bool
