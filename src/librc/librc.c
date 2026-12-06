@@ -553,14 +553,40 @@ rc_runlevel_exists(const char *runlevel)
 bool
 rc_runlevel_stack(const char *dst, const char *src)
 {
-	char *d, *s;
-	int r;
+	char *d, *s, *d_path;
+	int r, dfd = AT_FDCWD, d_dfd = 0;
 
-	if (!rc_runlevel_exists(dst) || !rc_runlevel_exists(src))
+	if (!rc_runlevel_exists(basename_c(dst)) || !rc_runlevel_exists(src))
 		return false;
+
+	if (dst == basename_c(dst)) {
+		dfd = rc_dirfd(RC_DIR_RUNLEVEL);
+		xasprintf(&d, "%s/%s/%s", rc_runleveldir(), dst, src);
+	} else {
+		d_path = xstrdup(dst);
+		d_dfd = openat(AT_FDCWD, dirname(d_path), O_RDONLY | O_DIRECTORY);
+		free(d_path);
+		if (d_dfd == -1)
+			return false;
+		xasprintf(&d, "%s/%s", dst, src);
+	}
+
 	xasprintf(&s, "../%s", src);
-	xasprintf(&d, "%s/%s/%s", rc_runleveldir(), dst, src);
+
+	/* Create runlevels in their runleveldirs if not yet created */
+	r = mkdirat(dfd, dst, 0755);
+	if (r == -1 && errno != EEXIST)
+		goto end;
+
+	r = mkdirat(d_dfd ? d_dfd : dfd, src, 0755);
+	if (r == -1 && errno != EEXIST)
+		goto end;
+
 	r = symlink(s, d);
+
+end:
+	if (d_dfd)
+		close(d_dfd);
 	free(d);
 	free(s);
 	return (r == 0);
@@ -572,7 +598,12 @@ rc_runlevel_unstack(const char *dst, const char *src)
 	char *path;
 	int r;
 
-	xasprintf(&path, "%s/%s/%s", rc_runleveldir(), dst, src);
+	if (strcmp(dst, basename_c(dst)) == 0) {
+		xasprintf(&path, "%s/%s/%s", rc_runleveldir(), dst, src);
+	} else {
+		xasprintf(&path, "%s/%s", dst, src);
+	}
+
 	r = unlink(path);
 	free(path);
 	return (r == 0);
