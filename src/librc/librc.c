@@ -1330,14 +1330,15 @@ rc_service_add(const char *runlevel, const char *service)
 {
 	bool retval;
 	char *init;
+	char *path;
 	char *file;
 
-	if (!rc_runlevel_exists(runlevel)) {
+	if (!rc_runlevel_exists(basename_c(runlevel))) {
 		errno = ENOENT;
 		return false;
 	}
 
-	if (rc_service_in_runlevel(service, runlevel)) {
+	if (rc_service_in_runlevel(basename_c(service), runlevel)) {
 		errno = EEXIST;
 		return false;
 	}
@@ -1351,11 +1352,22 @@ rc_service_add(const char *runlevel, const char *service)
 		goto out;
 	}
 
-	xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
+	if (runlevel == basename_c(runlevel))
+		xasprintf(&path, "%s/%s", rc_runleveldir(), runlevel);
+	else
+		xasprintf(&path, "%s", runlevel);
+
+	if (mkdir(path, 0755) == -1 && errno != EEXIST) {
+		retval = false;
+		goto out;
+	}
+
+	xasprintf(&file, "%s/%s", path, basename_c(service));
 	retval = (symlink(init, file) == 0);
 	free(file);
 
 out:
+	free(path);
 	free(init);
 	return retval;
 }
@@ -1366,8 +1378,12 @@ rc_service_delete(const char *runlevel, const char *service)
 	char *file;
 	int r;
 
-	xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel,
-		basename_c(service));
+	/* Check if runlevel is a path */
+	if (runlevel == basename_c(runlevel))
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
+	else
+		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+
 	r = unlink(file);
 	free(file);
 	return (r == 0);
