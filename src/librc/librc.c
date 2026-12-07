@@ -531,14 +531,15 @@ rc_runlevel_exists(const char *runlevel)
 	const int *dfds;
 	bool r = false;
 	char *path;
+	const char *runlevel_name = basename_c(runlevel);
 	size_t dirs;
 	struct stat buf;
 
-	if (!runlevel || strcmp(runlevel, "") == 0 || strcmp(runlevel, ".") == 0 || strcmp(runlevel, "..") == 0)
+	if (!runlevel_name || strcmp(runlevel_name, "") == 0 || strcmp(runlevel_name, ".") == 0 || strcmp(runlevel_name, "..") == 0)
 		return r;
 
 	dirs = rc_scriptdirfds(&dfds);
-	xasprintf(&path, "runlevels/%s", runlevel);
+	xasprintf(&path, "runlevels/%s", runlevel_name);
 	for (size_t i = 0; i < dirs; i++)
 		if (fstatat(dfds[i], path, &buf, 0) == 0 && S_ISDIR(buf.st_mode)) {
 			r = true;
@@ -1333,7 +1334,7 @@ rc_service_add(const char *runlevel, const char *service)
 	char *path;
 	char *file;
 
-	if (!rc_runlevel_exists(basename_c(runlevel))) {
+	if (!rc_runlevel_exists(runlevel)) {
 		errno = ENOENT;
 		return false;
 	}
