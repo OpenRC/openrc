@@ -31,6 +31,12 @@ _s6_set_variables() {
 	_scandir="${RC_SVCDIR}/s6-scan"
 	_servicedirs="${RC_SVCDIR}/s6-services"
 	_service="$_scandir/$name"
+	_base_logdir=/var/log
+
+	if yesno "$RC_USER_SERVICES"; then
+		# places logs for user service in a user-accessible directory
+		_base_logdir="$XDG_STATE_HOME/log"
+	fi
 }
 
 _s6_available() {
@@ -182,12 +188,12 @@ _s6_servicedir_create() {
 
 	if test -n "$logger" ; then  # TODO: get an unprivileged uid to run the logger as
 		mkdir -m 0755 "$dir/log"
-		mkdir -p -m 02755 "/var/log/$name"
+		mkdir -p -m 02755 "$_base_logdir/$name"
 		if test "$logger" = auto ; then
 			echo 3 > "$dir/log/notification-fd"
 			{
 				echo "#!$_execlineb -S1"
-				echo "s6-log -d3 -- ${s6_log_arguments} /var/log/$name"
+				echo "s6-log -d3 -- ${s6_log_arguments} $_base_logdir/$name"
 			} > "$dir/log/run"
 		else
 			{
