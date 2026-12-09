@@ -1369,8 +1369,9 @@ rc_service_add(const char *runlevel, const char *service)
 {
 	bool retval;
 	char *init;
-	char *path;
 	char *file;
+	const char *runlevel_name = basename_c(runlevel);
+	int dfd = AT_FDCWD;
 
 	if (!rc_runlevel_exists(runlevel)) {
 		errno = ENOENT;
@@ -1384,6 +1385,13 @@ rc_service_add(const char *runlevel, const char *service)
 
 	init = rc_service_resolve(service);
 
+	if (runlevel == runlevel_name) {
+		dfd = rc_dirfd(RC_DIR_RUNLEVEL);
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel_name, basename_c(service));
+	} else {
+		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+	}
+
 	/* We shouldn't add any temporary script to a runlevel */
 	if (strncmp(init, rc_svcdir(), strlen(rc_svcdir())) == 0) {
 		errno = ENOENT;
@@ -1391,23 +1399,16 @@ rc_service_add(const char *runlevel, const char *service)
 		goto out;
 	}
 
-	if (runlevel == basename_c(runlevel))
-		xasprintf(&path, "%s/%s", rc_runleveldir(), runlevel);
-	else
-		xasprintf(&path, "%s", runlevel);
-
-	if (mkdir(path, 0755) == -1 && errno != EEXIST) {
+	if (mkdirat(dfd, runlevel, 0755) == -1 && errno != EEXIST) {
 		retval = false;
 		goto out;
 	}
 
-	xasprintf(&file, "%s/%s", path, basename_c(service));
 	unlink(file); /* Make sure we don't have a dangling /dev/null symlink */
 	retval = (symlink(init, file) == 0);
-	free(file);
 
 out:
-	free(path);
+	free(file);
 	free(init);
 	return retval;
 }
@@ -1415,29 +1416,30 @@ out:
 bool
 rc_service_delete(const char *runlevel, const char *service)
 {
-	char *file, *path;
+	char *file;
+	const char *runlevel_name = basename_c(runlevel);
+	int dfd = AT_FDCWD;
 	int r;
 
 	/* Check if runlevel is a path */
-	if (runlevel == basename_c(runlevel))
-		xasprintf(&path, "%s/%s", rc_runleveldir(), runlevel);
-	else
-		xasprintf(&path, "%s", runlevel);
+	if (runlevel == runlevel_name) {
+		dfd = rc_dirfd(RC_DIR_RUNLEVEL);
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel_name, basename_c(service));
+	} else {
+		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+	}
 
-	if (mkdir(path, 0755) == -1 && errno != EEXIST) {
+	if (mkdirat(dfd, runlevel, 0755) == -1 && errno != EEXIST) {
 		r = false;
 		goto out;
 	}
 
-	xasprintf(&file, "%s/%s", path, basename_c(service));
-
 	r = (unlink(file) == 0);
 	if (rc_service_in_runlevel(service, runlevel))
 		r += (symlink("/dev/null", file) == 0);
-	free(file);
 
 out:
-	free(path);
+	free(file);
 	return r;
 }
 
