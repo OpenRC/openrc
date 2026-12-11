@@ -1404,7 +1404,12 @@ rc_service_add(const char *runlevel, const char *service)
 		goto out;
 	}
 
-	unlink(file); /* Make sure we don't have a dangling /dev/null symlink */
+	retval = (unlink(file) == 0); /* Make sure we don't have a dangling /dev/null symlink */
+
+	/* If the service is already enabled in some other runleveldir, we're already done */
+	if (retval && rc_service_in_runlevel(basename_c(service), runlevel))
+		goto out;
+
 	retval = (symlink(init, file) == 0);
 
 out:
