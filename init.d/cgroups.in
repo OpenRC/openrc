@@ -132,6 +132,7 @@ cgroup2_controllers()
 	case "${rc_cgroup_mode:-unified}" in
 		unified)
 			echo "+${controller}" > "${cgroup_path}/cgroup.subtree_control"
+			echo "+${controller}" > "${cgroup_path}/openrc/cgroup.subtree_control"
 			;;
 		hybrid)
 			for rc_controller in ${rc_cgroup_controllers}; do
