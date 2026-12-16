@@ -859,7 +859,7 @@ int main(int argc, char **argv)
 	char *str = NULL;
 	char *cmdline = NULL;
 	const char *respawn_delay_str  = "0";
-	const char *respawn_period_str = "12sec";
+	const char *respawn_period_str = "120sec";
 
 	applet = basename_c(argv[0]);
 	atexit(cleanup);
