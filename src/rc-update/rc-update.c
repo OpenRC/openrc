@@ -106,10 +106,6 @@ delete(const char *runlevel, const char *service)
 static int
 addstack(const char *runlevel, const char *stack)
 {
-	if (!rc_runlevel_exists(runlevel)) {
-		eerror("%s: runlevel `%s' does not exist", applet, runlevel);
-		return -1;
-	}
 	if (!rc_runlevel_exists(stack)) {
 		eerror("%s: runlevel `%s' does not exist", applet, stack);
 		return -1;
@@ -176,8 +172,7 @@ show(RC_STRINGLIST *runlevels, bool verbose)
 
 		TAILQ_FOREACH(runlevel, runlevels, entries) {
 			if (rc_service_in_runlevel(service->value,
-				runlevel->value))
-			{
+				runlevel->value)) {
 				rc_stringlist_add(in, runlevel->value);
 				inone = true;
 			} else {
@@ -276,11 +271,14 @@ int main(int argc, char **argv)
 		optind++;
 
 		while (optind < argc)
-			if (rc_runlevel_exists(argv[optind]))
-				rc_stringlist_add(runlevels, argv[optind++]);
-			else {
+			if (rc_runlevel_exists(argv[optind])) {
+				if (action & DOSHOW)
+					rc_stringlist_add(runlevels, basename_c(argv[optind++]));
+				else
+					rc_stringlist_add(runlevels, argv[optind++]);
+			} else {
 				rc_stringlist_free(runlevels);
-				eerrorx ("%s: `%s' is not a valid runlevel",
+				eerrorx("%s: `%s' is not a valid runlevel",
 				    applet, argv[optind]);
 			}
 	}
@@ -295,10 +293,10 @@ int main(int argc, char **argv)
 		}
 
 		rc_stringlist_sort(&runlevels);
-		show (runlevels, verbose);
+		show(runlevels, verbose);
 	} else {
 		if (!service)
-			eerror ("%s: no service specified", applet);
+			eerror("%s: no service specified", applet);
 		else {
 			if (action & DOADD) {
 				if (all_runlevels) {
@@ -332,7 +330,7 @@ int main(int argc, char **argv)
 
 			TAILQ_FOREACH(runlevel, runlevels, entries) {
 				if (!rc_runlevel_exists(runlevel->value)) {
-					eerror ("%s: runlevel `%s' does not exist",
+					eerror("%s: runlevel `%s' does not exist",
 					    applet, runlevel->value);
 					continue;
 				}
