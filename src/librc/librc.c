@@ -92,14 +92,40 @@ void clear_dirfds(void) {
 	}
 }
 
+static ssize_t
+safe_readlink(int targetfd, const char *path, char **buf, size_t bufsiz)
+{
+	char *buffer;
+	ssize_t r;
+
+	for (;; bufsiz += PATH_MAX) {
+		buffer = xmalloc(bufsiz);
+		r = readlinkat(targetfd, path, buffer, bufsiz);
+		if (r < 0) {
+			free(buffer);
+			return -errno;
+		}
+		if ((size_t)r < bufsiz) {
+			buffer[r] = '\0';
+			*buf = buffer;
+			return r;
+		}
+		free(buffer);
+		if (bufsiz >= SSIZE_MAX - PATH_MAX)
+			return -ENOMEM;
+	}
+}
+
 #define LS_INITD	0x01
 #define LS_DIR		0x02
+
 static void
 ls_dir_append(RC_STRINGLIST *list, int targetfd, const char *dir, int options)
 {
 	DIR *dp;
 	struct dirent *d;
 	struct stat buf;
+	char *symlinkto;
 	size_t l;
 
 	if (!(dp = do_opendirat(targetfd, dir)))
@@ -114,6 +140,12 @@ ls_dir_append(RC_STRINGLIST *list, int targetfd, const char *dir, int options)
 			 * runlevel, but could have been removed. */
 			if (fstatat(dirfd(dp), d->d_name, &buf, 0) != 0)
 				continue;
+
+			if (safe_readlink(dirfd(dp), d->d_name, &symlinkto, buf.st_size + 1) >= 0 && strcmp(symlinkto, "/dev/null") == 0) {
+				/* symlink to /dev/null means disabled */
+				rc_stringlist_delete(list, d->d_name);
+				continue;
+			}
 
 			/* .sh files are not init scripts */
 			l = strlen(d->d_name);
@@ -874,30 +906,6 @@ rc_svcdir(void)
 	return rc_dirs.svcdir ? rc_dirs.svcdir : svcdir;
 }
 
-static ssize_t
-safe_readlink(int targetfd, const char *path, char **buf, size_t bufsiz)
-{
-	char *buffer;
-	ssize_t r;
-
-	for (;; bufsiz += PATH_MAX) {
-		buffer = xmalloc(bufsiz);
-		r = readlinkat(targetfd, path, buffer, bufsiz);
-		if (r < 0) {
-			free(buffer);
-			return -errno;
-		}
-		if ((size_t)r < bufsiz) {
-			buffer[r] = '\0';
-			*buf = buffer;
-			return r;
-		}
-		free(buffer);
-		if (bufsiz >= SSIZE_MAX - PATH_MAX)
-			return -ENOMEM;
-	}
-}
-
 /* Resolve a service name to its full path */
 char *
 rc_service_resolve(const char *service)
@@ -1043,13 +1051,17 @@ rc_service_in_runlevel(const char *service, const char *runlevel)
 {
 	const int *dfds;
 	size_t dirs = rc_scriptdirfds(&dfds);
-	char *file;
-	bool r;
+	char *file, *symlinkto;
+	struct stat buf;
+	bool r = false;
 
 	xasprintf(&file, "runlevels/%s/%s", runlevel, basename_c(service));
-	for (size_t i = 0; i < dirs; i++)
-		if ((r = (faccessat(dfds[i], file, F_OK, 0) == 0)))
-			break;
+
+	/* Reverse order */
+	for (size_t i = dirs; i != 0; i--)
+		if (fstatat(dfds[i - 1], file, &buf, 0) == 0)
+			r = !(safe_readlink(dfds[i - 1], file, &symlinkto, buf.st_size + 1) >= 0 &&
+			      strcmp(symlinkto, "/dev/null") == 0);
 	free(file);
 	return r;
 }
@@ -1277,11 +1289,11 @@ rc_services_in_runlevel(const char *runlevel)
 	char *path;
 
 	if (!runlevel) {
-		const int *scriptdirfds;
-		for (size_t i = 0, count = rc_scriptdirfds(&scriptdirfds); i < count; i++) {
+		dirs = rc_scriptdirfds(&dfds);
+		for (size_t i = dirs; i > 0; i--) {
 			RC_STRINGLIST *svcs;
 
-			svcs = ls_dir(scriptdirfds[i], "init.d", LS_INITD);
+			svcs = ls_dir(dfds[i - 1], "init.d", LS_INITD);
 			TAILQ_CONCAT(list, svcs, entries);
 			rc_stringlist_free(svcs);
 		}
@@ -1294,8 +1306,10 @@ rc_services_in_runlevel(const char *runlevel)
 
 	dirs = rc_scriptdirfds(&dfds);
 	xasprintf(&path, "runlevels/%s", runlevel);
-	for (size_t i = 0; i < dirs; i++)
-		ls_dir_append(list, dfds[i], path, LS_INITD);
+
+	/* Loop through runleveldirs in reverse order */
+	for (size_t i = dirs; i > 0; i--)
+		ls_dir_append(list, dfds[i - 1], path, LS_INITD);
 	free(path);
 	return list;
 }
@@ -1396,17 +1410,30 @@ bool
 rc_service_delete(const char *runlevel, const char *service)
 {
 	char *file;
+	const char *runlevel_name = basename_c(runlevel);
+	int dfd = AT_FDCWD;
 	int r;
 
 	/* Check if runlevel is a path */
-	if (runlevel == basename_c(runlevel))
-		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel, basename_c(service));
-	else
+	if (runlevel == runlevel_name) {
+		dfd = rc_dirfd(RC_DIR_RUNLEVEL);
+		xasprintf(&file, "%s/%s/%s", rc_runleveldir(), runlevel_name, basename_c(service));
+	} else {
 		xasprintf(&file, "%s/%s", runlevel, basename_c(service));
+	}
 
-	r = unlink(file);
+	if (mkdirat(dfd, runlevel, 0755) == -1 && errno != EEXIST) {
+		r = false;
+		goto out;
+	}
+
+	r = (unlink(file) == 0);
+	if (rc_service_in_runlevel(service, runlevel))
+		r += (symlink("/dev/null", file) == 0);
+
+out:
 	free(file);
-	return (r == 0);
+	return r;
 }
 
 RC_STRINGLIST *
