@@ -143,8 +143,10 @@ static void handle_shutdown(const char *runlevel, int cmd)
 	sync();
 	reboot(cmd);
 	/* reboot normally if kexec fails */
+#ifdef RB_KEXEC
 	if (cmd == RB_KEXEC)
 		reboot(RB_AUTOBOOT);
+#endif
 }
 
 static void run_program(const char *prog)
@@ -218,7 +220,11 @@ static void dispatch_signal(int sigfd)
 #ifdef SIGPWR
 		case SIGPWR:
 #endif
+#ifdef RB_HALT_SYSTEM
 			handle_shutdown("shutdown", RB_HALT_SYSTEM);
+#elif RB_HALT
+			handle_shutdown("shutdown", RB_HALT);
+#endif
 			break;
 		default:
 			fprintf(stderr, "Unknown signal received, %d\n", sig);
@@ -242,11 +248,23 @@ static void dispatch_fifo(int fifo)
 		printf("PID1: Received \"%s\" from FIFO...\n", buf);
 
 	if (strcmp(buf, "halt") == 0)
+#ifdef RB_HALT_SYSTEM
 		handle_shutdown("shutdown", RB_HALT_SYSTEM);
+#elif RB_HALT
+		handle_shutdown("shutdown", RB_HALT);
+#endif
 	else if (strcmp(buf, "kexec") == 0)
+#ifdef RB_KEXEC
 		handle_shutdown("reboot", RB_KEXEC);
+#else
+		handle_shutdown("reboot", RB_AUTOBOOT);
+#endif
 	else if (strcmp(buf, "poweroff") == 0)
+#ifdef RB_POWER_OFF
 		handle_shutdown("shutdown", RB_POWER_OFF);
+#else
+		handle_shutdown("shutdown", RB_HALT);
+#endif
 	else if (strcmp(buf, "reboot") == 0)
 		handle_shutdown("reboot", RB_AUTOBOOT);
 	else if (strcmp(buf, "reexec") == 0)
@@ -359,7 +377,9 @@ int main(int argc, char **argv)
 #ifdef SIGPWR
 	sigaction(SIGPWR, &sa, NULL);
 #endif
+#ifdef RB_DISABLE_CAD
 	reboot(RB_DISABLE_CAD);
+#endif
 
 	/* set default path */
 	setenv("PATH", path_default, 1);
