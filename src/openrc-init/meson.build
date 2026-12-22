@@ -1,4 +1,4 @@
-if os == 'linux'
+if os == 'linux' or os == 'gnu'
   executable('openrc-init', 'openrc-init.c',
     include_directories: incdir,
     dependencies: [rc, einfo, shared, dl_dep, selinux_dep],

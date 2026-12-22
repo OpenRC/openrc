@@ -6,7 +6,7 @@ sysinit_linux = [
   'devfs',
   'dmesg',
   'sysfs']
-if os == 'linux'
+if os == 'linux' or os == 'gnu'
   sysinit += sysinit_linux
 endif
 
