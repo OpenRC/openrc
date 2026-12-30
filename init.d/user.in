@@ -31,8 +31,8 @@ start_pre() {
 		return 1
 	fi
 
-	checkpath -d -m 0755 "$RC_SVCDIR/user"
-	checkpath -d -m 0700 -o "$user:root" "$userdir"
+	checkpath -d -m 0755 -o "root:root" "$RC_SVCDIR/user" "$userdir"
+	checkpath -f -m 0600 -o "$user:root" "$userdir/environ"
 
 	return 0
 }
