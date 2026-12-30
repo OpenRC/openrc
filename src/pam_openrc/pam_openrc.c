@@ -23,7 +23,7 @@ import_env(pam_handle_t *pamh, const char *user)
 
 	xasprintf(&path, "user/%s/environ", user);
 
-	if (!(fp = do_fopenat(rc_dirfd(RC_DIR_SVCDIR), path, O_RDONLY)))
+	if (!(fp = do_fopenat(rc_dirfd(RC_DIR_SVCDIR), path, O_RDONLY | O_NOFOLLOW)))
 		goto out;
 
 	while (getdelim(&string, &size, '\0', fp) != -1)
