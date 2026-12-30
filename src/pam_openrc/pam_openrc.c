@@ -63,6 +63,9 @@ static void write_login_count(const char *user, int logins) {
 	xasprintf(&path, "user/%s/.logins", user);
 	xasprintf(&tgt, "user/%s/logins", user);
 
+	if (logins < 0)
+		logins = 0;
+
 	if ((fp = do_fopenat(dfd, path, O_WRONLY | O_CREAT))) {
 		fprintf(fp, "%d", logins);
 		if (fclose(fp) == 0)
