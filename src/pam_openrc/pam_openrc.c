@@ -39,11 +39,47 @@ out:
 	return ret;
 }
 
+static int read_login_count(const char *user) {
+	int logins = 0;
+	char *path;
+	FILE *fp;
+
+	xasprintf(&path, "user/%s/logins", user);
+
+	if ((fp = do_fopenat(rc_dirfd(RC_DIR_SVCDIR), path, O_RDONLY))) {
+		fscanf(fp, "%d", &logins);
+		fclose(fp);
+	}
+
+	free(path);
+	return logins;
+}
+
+static void write_login_count(const char *user, int logins) {
+	int dfd = rc_dirfd(RC_DIR_SVCDIR);
+	char *path, *tgt;
+	FILE *fp;
+
+	xasprintf(&path, "user/%s/.logins", user);
+	xasprintf(&tgt, "user/%s/logins", user);
+
+	if ((fp = do_fopenat(dfd, path, O_WRONLY | O_CREAT))) {
+		fprintf(fp, "%d", logins);
+		if (fclose(fp) == 0)
+			renameat(dfd, path, dfd, tgt);
+		else
+			unlinkat(dfd, path, 0);
+	}
+
+	free(path);
+	free(tgt);
+}
+
 static int
 exec_openrc(pam_handle_t *pamh, bool opening, bool quiet)
 {
 	char *do_autostart = rc_conf_value("rc_autostart_user");
-	char *svc_name, *pam_lock, *logins, *script = NULL;
+	char *svc_name, *pam_lock, *script = NULL;
 	const char *username = NULL, *session = NULL;
 	RC_SERVICE service_status;
 	int count = 0, fd, status;
@@ -117,12 +153,8 @@ exec_openrc(pam_handle_t *pamh, bool opening, bool quiet)
 			goto unlock;
 		}
 	}
-
-	logins = rc_service_value_get(svc_name, "logins");
-	if (logins)
-		sscanf(logins, "%d", &count);
-	free(logins);
-
+	
+	count = read_login_count(user->pw_name);
 	if (opening) {
 		if (count == 0) {
 			pid = service_start(svc_name);
@@ -143,9 +175,7 @@ exec_openrc(pam_handle_t *pamh, bool opening, bool quiet)
 			ret = PAM_SESSION_ERR;
 	}
 
-	xasprintf(&logins, "%d", count);
-	rc_service_value_set(svc_name, "logins", logins);
-	free(logins);
+	write_login_count(user->pw_name, count);
 
 unlock:
 	svc_unlock(pam_lock, fd);
