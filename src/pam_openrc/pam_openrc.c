@@ -156,7 +156,7 @@ exec_openrc(pam_handle_t *pamh, bool opening, bool quiet)
 			goto unlock;
 		}
 	}
-	
+
 	count = read_login_count(user->pw_name);
 	if (opening) {
 		if (count == 0) {
