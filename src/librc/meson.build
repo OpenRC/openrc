@@ -18,8 +18,8 @@ if rc_path.length() == 0
   rc_path = [
     sysconfdir / 'rc',
     sysconfdir,
-    local_prefix / 'rc',
-    local_prefix,
+    local_prefix / 'etc/rc',
+    local_prefix / 'etc',
     rc_libexecdir,
   ]
 endif
