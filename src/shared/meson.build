@@ -11,7 +11,7 @@ shared_sources = [
   version_h,
 ]
 
-if os == 'linux'
+if os == 'linux' or os == 'gnu'
   shared_sources += 'wtmp.c'
 endif
 

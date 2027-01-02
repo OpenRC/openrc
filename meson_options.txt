@@ -19,7 +19,7 @@ option('selinux', type : 'feature', value : 'auto',
 option('shell', type : 'string', value : '/bin/sh',
   description : 'Default posix compatible shell')
 option('sysvinit', type : 'boolean', value : false,
-  description : 'enable SysVinit compatibility (linux only)')
+  description : 'enable SysVinit compatibility (linux/hurd only)')
 option('zsh-completions', type : 'boolean',
   description : 'install zsh completions')
 option('uucp_group', type : 'string', value : 'uucp',

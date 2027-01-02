@@ -1,4 +1,4 @@
-if os == 'linux' and get_option('sysvinit')
+if os == 'linux' or os == 'gnu' and get_option('sysvinit')
   configure_file(input : 'poweroff.in',
     output : '@BASENAME@',
     configuration : script_conf_data,
